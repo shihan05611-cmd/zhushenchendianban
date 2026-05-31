@@ -1,0 +1,1417 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>时间窗博弈回合制 - 极简战斗 Demo</title>
+  <style>
+    :root {
+      --bg: #111313;
+      --panel: #1b2020;
+      --panel-2: #232929;
+      --line: #343d3d;
+      --text: #e7eeee;
+      --muted: #9eabab;
+      --red: #df5952;
+      --green: #64c28b;
+      --gold: #dfb85c;
+      --blue: #5da8d9;
+      --violet: #a486dd;
+      --shadow: rgba(0, 0, 0, 0.32);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 22% 8%, rgba(93, 168, 217, 0.13), transparent 24rem),
+        radial-gradient(circle at 86% 12%, rgba(223, 184, 92, 0.10), transparent 22rem),
+        linear-gradient(180deg, #151818 0%, var(--bg) 58%, #0d0f0f 100%);
+    }
+
+    main {
+      width: min(1180px, calc(100vw - 28px));
+      margin: 0 auto;
+      padding: 22px 0;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: end;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 3vw, 36px);
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 760px;
+      font-size: 14px;
+    }
+
+    button {
+      border: 1px solid var(--line);
+      color: var(--text);
+      background: var(--panel-2);
+      border-radius: 8px;
+      min-height: 42px;
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 120ms ease, background 120ms ease, opacity 120ms ease;
+      font-family: inherit;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      border-color: #596666;
+      background: #2b3232;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .reset-btn {
+      padding: 0 16px;
+      font-weight: 700;
+    }
+
+    .speed-control {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+      padding: 4px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.16);
+    }
+
+    .speed-label {
+      padding: 0 6px;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .speed-btn {
+      min-height: 34px;
+      min-width: 54px;
+      padding: 0 10px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .speed-btn.active {
+      border-color: rgba(100, 194, 139, 0.74);
+      background: rgba(100, 194, 139, 0.18);
+      color: #dff5e8;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .arena {
+      background: rgba(27, 32, 32, 0.86);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 18px 42px var(--shadow);
+      overflow: hidden;
+    }
+
+    .stage {
+      min-height: 330px;
+      position: relative;
+      padding: 18px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 42%),
+        linear-gradient(90deg, rgba(100, 194, 139, 0.12), transparent 34%, transparent 66%, rgba(223, 89, 82, 0.13)),
+        #171b1b;
+    }
+
+    .fighters {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      height: 100%;
+      min-height: 292px;
+      align-items: end;
+    }
+
+    .fighter {
+      position: relative;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .fighter.enemy {
+      align-items: flex-end;
+      text-align: right;
+    }
+
+    .name-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      font-weight: 800;
+    }
+
+    .enemy .name-row {
+      flex-direction: row-reverse;
+    }
+
+    .status-pill {
+      min-width: 96px;
+      padding: 6px 9px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.18);
+      font-size: 12px;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .bars {
+      display: grid;
+      gap: 8px;
+    }
+
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+
+    .meter {
+      height: 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.22);
+    }
+
+    .fill {
+      height: 100%;
+      width: 50%;
+      transition: width 180ms linear;
+    }
+
+    .hp-fill {
+      background: linear-gradient(90deg, #5fc17b, #c1cb59, #d65a51);
+    }
+
+    .stamina-fill {
+      background: linear-gradient(90deg, #5da8d9, #64c28b);
+    }
+
+    .model-wrap {
+      position: relative;
+      height: 174px;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .enemy .model-wrap {
+      justify-content: flex-end;
+    }
+
+    .model {
+      width: 96px;
+      height: 142px;
+      position: relative;
+      filter: drop-shadow(0 16px 15px rgba(0, 0, 0, 0.38));
+    }
+
+    .head {
+      position: absolute;
+      left: 28px;
+      top: 0;
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #d8e0d5;
+      border: 3px solid #141717;
+    }
+
+    .body {
+      position: absolute;
+      left: 30px;
+      top: 38px;
+      width: 38px;
+      height: 64px;
+      border-radius: 18px 18px 10px 10px;
+      background: var(--blue);
+      border: 3px solid #141717;
+    }
+
+    .player .body {
+      background: var(--green);
+    }
+
+    .enemy .body {
+      background: var(--red);
+    }
+
+    .arm, .leg {
+      position: absolute;
+      background: #d8e0d5;
+      border: 3px solid #141717;
+      transform-origin: top center;
+    }
+
+    .arm {
+      top: 48px;
+      width: 18px;
+      height: 62px;
+      border-radius: 12px;
+    }
+
+    .arm.left {
+      left: 18px;
+      transform: rotate(28deg);
+    }
+
+    .arm.right {
+      right: 18px;
+      transform: rotate(-28deg);
+    }
+
+    .leg {
+      top: 96px;
+      width: 18px;
+      height: 54px;
+      border-radius: 10px;
+    }
+
+    .leg.left {
+      left: 32px;
+      transform: rotate(8deg);
+    }
+
+    .leg.right {
+      right: 32px;
+      transform: rotate(-8deg);
+    }
+
+    .weapon {
+      position: absolute;
+      width: 8px;
+      height: 92px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #eef4f4, #808d8d);
+      right: 6px;
+      top: 24px;
+      transform: rotate(-42deg);
+      transform-origin: bottom center;
+    }
+
+    .enemy .weapon {
+      left: 6px;
+      right: auto;
+      background: linear-gradient(180deg, #f1d890, #8c6a31);
+      transform: rotate(42deg);
+    }
+
+    .model.casting {
+      animation: casting 520ms ease-in-out infinite alternate;
+    }
+
+    .model.guarding::after {
+      content: "";
+      position: absolute;
+      inset: 20px -12px 2px;
+      border: 3px solid rgba(93, 168, 217, 0.82);
+      border-radius: 50%;
+      box-shadow: 0 0 26px rgba(93, 168, 217, 0.35);
+    }
+
+    .model.hit {
+      animation: hitshake 180ms linear 2;
+    }
+
+    .model.pressure {
+      animation: pressure 420ms ease-out;
+    }
+
+    @keyframes casting {
+      from { transform: translateY(0) rotate(-1deg); }
+      to { transform: translateY(-5px) rotate(2deg); }
+    }
+
+    @keyframes hitshake {
+      0%, 100% { transform: translateX(0); }
+      30% { transform: translateX(-8px); }
+      70% { transform: translateX(8px); }
+    }
+
+    @keyframes pressure {
+      from { transform: translateX(0) scale(1); }
+      50% { transform: translateX(18px) scale(1.05); }
+      to { transform: translateX(0) scale(1); }
+    }
+
+    .floating-text {
+      position: absolute;
+      pointer-events: none;
+      font-weight: 900;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+      animation: floatup 900ms ease-out forwards;
+    }
+
+    @keyframes floatup {
+      from { opacity: 0; transform: translateY(14px); }
+      12% { opacity: 1; }
+      to { opacity: 0; transform: translateY(-38px); }
+    }
+
+    .telegraph {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 14px;
+      border: 1px solid rgba(223, 184, 92, 0.45);
+      background: rgba(24, 24, 18, 0.74);
+      border-radius: 8px;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .telegraph-title {
+      font-weight: 900;
+      color: #f0d98f;
+      margin-bottom: 4px;
+    }
+
+    .telegraph-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .big-count {
+      min-width: 86px;
+      text-align: right;
+      font-size: 30px;
+      font-weight: 900;
+      color: #f0d98f;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .time-panel {
+      padding: 14px;
+      border-top: 1px solid var(--line);
+      background: rgba(22, 26, 26, 0.92);
+    }
+
+    .time-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .lane {
+      position: relative;
+      height: 54px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 1px, transparent 1px 9.09%),
+        rgba(0, 0, 0, 0.18);
+      overflow: hidden;
+    }
+
+    .marker {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      border-radius: 999px;
+      transform: translateX(-50%);
+    }
+
+    .marker span {
+      position: absolute;
+      top: -2px;
+      left: 7px;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .player-marker {
+      background: var(--green);
+      box-shadow: 0 0 12px rgba(100, 194, 139, 0.5);
+    }
+
+    .enemy-marker {
+      background: var(--red);
+      box-shadow: 0 0 12px rgba(223, 89, 82, 0.5);
+    }
+
+    .guard-window {
+      position: absolute;
+      top: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(93, 168, 217, 0.35);
+      border: 1px solid rgba(93, 168, 217, 0.72);
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+      border-top: 1px solid var(--line);
+      background: rgba(18, 21, 21, 0.98);
+    }
+
+    .skill {
+      min-height: 96px;
+      padding: 12px;
+      text-align: left;
+      display: grid;
+      gap: 5px;
+      align-content: start;
+    }
+
+    .skill strong {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 15px;
+    }
+
+    .skill small {
+      color: var(--muted);
+      line-height: 1.45;
+      font-size: 12px;
+    }
+
+    .skill b {
+      color: var(--gold);
+      font-weight: 800;
+    }
+
+    .skill.guard {
+      border-color: rgba(93, 168, 217, 0.5);
+    }
+
+    .skill.break {
+      border-color: rgba(223, 184, 92, 0.55);
+    }
+
+    aside {
+      display: grid;
+      gap: 14px;
+    }
+
+    .panel {
+      background: rgba(27, 32, 32, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: 0 16px 34px var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel h2 {
+      margin: 0;
+      padding: 13px 14px;
+      font-size: 16px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    .readout {
+      display: grid;
+      gap: 10px;
+    }
+
+    .readout-row {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .readout-row span:first-child {
+      color: var(--muted);
+    }
+
+    .log {
+      height: 310px;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+
+    .log-entry {
+      border-left: 3px solid var(--line);
+      padding: 7px 9px;
+      background: rgba(0, 0, 0, 0.16);
+      border-radius: 0 6px 6px 0;
+      color: #d8e0e0;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .log-entry.good {
+      border-color: var(--green);
+    }
+
+    .log-entry.bad {
+      border-color: var(--red);
+    }
+
+    .log-entry.warn {
+      border-color: var(--gold);
+    }
+
+    .hint-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.65;
+    }
+
+    .result-screen {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.68);
+      padding: 20px;
+      z-index: 10;
+    }
+
+    .result-card {
+      width: min(420px, 100%);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #1a1f1f;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+      padding: 22px;
+      text-align: center;
+    }
+
+    .result-card h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .result-card p {
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .result-card button {
+      width: 100%;
+      margin-top: 10px;
+      font-weight: 800;
+    }
+
+    @media (max-width: 900px) {
+      header {
+        align-items: start;
+        flex-direction: column;
+      }
+
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 620px) {
+      main {
+        width: min(100vw - 18px, 1180px);
+        padding-top: 12px;
+      }
+
+      .stage {
+        min-height: 410px;
+        padding: 12px;
+      }
+
+      .fighters {
+        grid-template-columns: 1fr;
+        gap: 8px;
+        align-items: stretch;
+      }
+
+      .fighter {
+        min-height: 168px;
+      }
+
+      .model-wrap {
+        height: 98px;
+      }
+
+      .model {
+        transform: scale(0.68);
+        transform-origin: bottom left;
+      }
+
+      .enemy .model {
+        transform-origin: bottom right;
+      }
+
+      .telegraph {
+        left: 12px;
+        right: 12px;
+        grid-template-columns: 1fr;
+      }
+
+      .big-count {
+        min-width: 0;
+        text-align: left;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .skill {
+        min-height: 86px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>时间窗博弈回合制 Demo</h1>
+        <p class="subtitle">敌人会在动态时间轴上预告命中时间与伤害范围。玩家技能也有释放时间：先完成就先结算；被命中时可能被打断；防御必须在命中前完成；强攻命中后有机会迫使非脱手敌技取消并转入防御。</p>
+      </div>
+      <div class="top-actions">
+        <div class="speed-control" aria-label="时间倍速">
+          <span class="speed-label">时间</span>
+          <button class="speed-btn" data-speed="0.25">0.25x</button>
+          <button class="speed-btn" data-speed="0.5">0.5x</button>
+          <button class="speed-btn active" data-speed="1">1x</button>
+        </div>
+        <button class="reset-btn" id="pauseBtn">暂停</button>
+        <button class="reset-btn" id="resetBtn">重开</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="arena">
+        <div class="stage" id="stage">
+          <div class="fighters">
+            <div class="fighter player">
+              <div>
+                <div class="name-row">
+                  <span>玩家</span>
+                  <span class="status-pill" id="playerStatus">待机</span>
+                </div>
+                <div class="bars">
+                  <div>
+                    <div class="bar-label"><span>生命</span><span id="playerHpText">100 / 100</span></div>
+                    <div class="meter"><div class="fill hp-fill" id="playerHpFill"></div></div>
+                  </div>
+                  <div>
+                    <div class="bar-label"><span>架势</span><span id="playerStaminaText">100 / 100</span></div>
+                    <div class="meter"><div class="fill stamina-fill" id="playerStaminaFill"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="model-wrap">
+                <div class="model" id="playerModel">
+                  <div class="weapon"></div>
+                  <div class="head"></div>
+                  <div class="body"></div>
+                  <div class="arm left"></div>
+                  <div class="arm right"></div>
+                  <div class="leg left"></div>
+                  <div class="leg right"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="fighter enemy">
+              <div>
+                <div class="name-row">
+                  <span>敌人：巡界武士</span>
+                  <span class="status-pill" id="enemyStatus">观察中</span>
+                </div>
+                <div class="bars">
+                  <div>
+                    <div class="bar-label"><span>生命</span><span id="enemyHpText">120 / 120</span></div>
+                    <div class="meter"><div class="fill hp-fill" id="enemyHpFill"></div></div>
+                  </div>
+                  <div>
+                    <div class="bar-label"><span>警戒</span><span id="enemyStaminaText">100 / 100</span></div>
+                    <div class="meter"><div class="fill stamina-fill" id="enemyStaminaFill"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="model-wrap">
+                <div class="model" id="enemyModel">
+                  <div class="weapon"></div>
+                  <div class="head"></div>
+                  <div class="body"></div>
+                  <div class="arm left"></div>
+                  <div class="arm right"></div>
+                  <div class="leg left"></div>
+                  <div class="leg right"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="telegraph" id="telegraph">
+            <div>
+              <div class="telegraph-title" id="enemySkillName">敌人正在寻找攻击窗口</div>
+              <div class="telegraph-meta" id="enemySkillMeta"></div>
+            </div>
+            <div class="big-count" id="hitCountdown">--</div>
+          </div>
+        </div>
+
+        <div class="time-panel">
+          <div class="time-head">
+            <span>未来 4 秒时间轴</span>
+            <span id="timelineHint">绿色为玩家动作完成点，红色为敌方命中点</span>
+          </div>
+          <div class="lane" id="lane">
+            <div class="guard-window" id="guardWindow"></div>
+            <div class="marker player-marker" id="playerMarker"><span>玩家</span></div>
+            <div class="marker enemy-marker" id="enemyMarker"><span>敌命中</span></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button class="skill" data-skill="quick">
+            <strong><span>快斩</span><b>0.65s</b></strong>
+            <small>10-15 伤害。出手快，适合在敌人命中前蹭血，但通常不会打断敌人。</small>
+          </button>
+          <button class="skill" data-skill="heavy">
+            <strong><span>蓄势斩</span><b>1.55s</b></strong>
+            <small>26-36 伤害。伤害高，但释放中被敌方技能命中会被打断。</small>
+          </button>
+          <button class="skill guard" data-skill="guard">
+            <strong><span>架盾</span><b>0.42s</b></strong>
+            <small>完成后防御 1.25s。命中前完成则减伤 78%，否则只有临时减伤。</small>
+          </button>
+          <button class="skill break" data-skill="break">
+            <strong><span>强攻压制</span><b>0.95s</b></strong>
+            <small>14-22 伤害。若先于非脱手敌技命中，有概率迫使敌人取消攻击转防。</small>
+          </button>
+        </div>
+      </section>
+
+      <aside>
+        <section class="panel">
+          <h2>当前读秒</h2>
+          <div class="panel-body readout">
+            <div class="readout-row"><span>玩家动作</span><strong id="playerActionRead">无</strong></div>
+            <div class="readout-row"><span>玩家完成</span><strong id="playerEtaRead">--</strong></div>
+            <div class="readout-row"><span>敌方技能</span><strong id="enemyActionRead">观察中</strong></div>
+            <div class="readout-row"><span>敌方命中</span><strong id="enemyEtaRead">--</strong></div>
+            <div class="readout-row"><span>判定提示</span><strong id="decisionRead">等待敌方起手</strong></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>验证要点</h2>
+          <div class="panel-body">
+            <ul class="hint-list">
+              <li>敌人命中倒计时短时，长释放技能会被打断。</li>
+              <li>防御必须先完成，防御窗口才会覆盖敌方命中。</li>
+              <li>强攻只在先命中且敌技可取消时才可能迫使敌人转防。</li>
+              <li>敌方伤害只给范围，实际伤害在命中时随机。</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>战斗日志</h2>
+          <div class="panel-body">
+            <div class="log" id="log"></div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="result-screen" id="resultScreen">
+    <div class="result-card">
+      <h2 id="resultTitle">战斗结束</h2>
+      <p id="resultText"></p>
+      <button id="resultResetBtn">再来一局</button>
+    </div>
+  </div>
+
+  <script>
+    const skills = {
+      quick: {
+        name: "快斩",
+        cast: 0.65,
+        cost: 16,
+        damage: [10, 15],
+        type: "attack"
+      },
+      heavy: {
+        name: "蓄势斩",
+        cast: 1.55,
+        cost: 30,
+        damage: [26, 36],
+        type: "attack"
+      },
+      guard: {
+        name: "架盾",
+        cast: 0.42,
+        cost: 18,
+        duration: 1.25,
+        type: "guard"
+      },
+      break: {
+        name: "强攻压制",
+        cast: 0.95,
+        cost: 32,
+        damage: [14, 22],
+        type: "break"
+      }
+    };
+
+    const enemySkills = [
+      {
+        name: "疾突",
+        cast: [0.9, 1.25],
+        damage: [16, 23],
+        interrupt: true,
+        cancelable: true,
+        weight: 4
+      },
+      {
+        name: "裂地重斩",
+        cast: [1.7, 2.35],
+        damage: [28, 40],
+        interrupt: true,
+        cancelable: true,
+        weight: 3
+      },
+      {
+        name: "投刃",
+        cast: [1.05, 1.55],
+        damage: [12, 19],
+        interrupt: false,
+        cancelable: false,
+        weight: 2
+      },
+      {
+        name: "压步横扫",
+        cast: [1.25, 1.85],
+        damage: [20, 30],
+        interrupt: true,
+        cancelable: true,
+        weight: 3
+      }
+    ];
+
+    const els = {
+      stage: document.getElementById("stage"),
+      log: document.getElementById("log"),
+      playerHpFill: document.getElementById("playerHpFill"),
+      enemyHpFill: document.getElementById("enemyHpFill"),
+      playerStaminaFill: document.getElementById("playerStaminaFill"),
+      enemyStaminaFill: document.getElementById("enemyStaminaFill"),
+      playerHpText: document.getElementById("playerHpText"),
+      enemyHpText: document.getElementById("enemyHpText"),
+      playerStaminaText: document.getElementById("playerStaminaText"),
+      enemyStaminaText: document.getElementById("enemyStaminaText"),
+      playerStatus: document.getElementById("playerStatus"),
+      enemyStatus: document.getElementById("enemyStatus"),
+      playerModel: document.getElementById("playerModel"),
+      enemyModel: document.getElementById("enemyModel"),
+      enemySkillName: document.getElementById("enemySkillName"),
+      enemySkillMeta: document.getElementById("enemySkillMeta"),
+      hitCountdown: document.getElementById("hitCountdown"),
+      playerMarker: document.getElementById("playerMarker"),
+      enemyMarker: document.getElementById("enemyMarker"),
+      guardWindow: document.getElementById("guardWindow"),
+      playerActionRead: document.getElementById("playerActionRead"),
+      playerEtaRead: document.getElementById("playerEtaRead"),
+      enemyActionRead: document.getElementById("enemyActionRead"),
+      enemyEtaRead: document.getElementById("enemyEtaRead"),
+      decisionRead: document.getElementById("decisionRead"),
+      pauseBtn: document.getElementById("pauseBtn"),
+      resetBtn: document.getElementById("resetBtn"),
+      resultScreen: document.getElementById("resultScreen"),
+      resultTitle: document.getElementById("resultTitle"),
+      resultText: document.getElementById("resultText"),
+      resultResetBtn: document.getElementById("resultResetBtn")
+    };
+
+    let state;
+    let lastTime = performance.now();
+    let rafId = null;
+
+    function newState() {
+      return {
+        time: 0,
+        paused: false,
+        over: false,
+        timeScale: 1,
+        player: {
+          hp: 100,
+          maxHp: 100,
+          stamina: 100,
+          maxStamina: 100,
+          action: null,
+          guardUntil: 0
+        },
+        enemy: {
+          hp: 120,
+          maxHp: 120,
+          stamina: 100,
+          maxStamina: 100,
+          action: null,
+          guardUntil: 0,
+          nextThinkAt: 0.65
+        },
+        logs: []
+      };
+    }
+
+    function clamp(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function rand(min, max) {
+      return min + Math.random() * (max - min);
+    }
+
+    function randInt(min, max) {
+      return Math.floor(rand(min, max + 1));
+    }
+
+    function pickWeighted(list) {
+      const total = list.reduce((sum, item) => sum + item.weight, 0);
+      let roll = Math.random() * total;
+      for (const item of list) {
+        roll -= item.weight;
+        if (roll <= 0) return item;
+      }
+      return list[list.length - 1];
+    }
+
+    function fmt(seconds) {
+      if (seconds == null || Number.isNaN(seconds)) return "--";
+      return `${Math.max(0, seconds).toFixed(2)}s`;
+    }
+
+    function log(message, tone = "") {
+      state.logs.unshift({ message, tone, time: state.time });
+      state.logs = state.logs.slice(0, 42);
+      renderLog();
+    }
+
+    function renderLog() {
+      els.log.innerHTML = state.logs.map(entry => {
+        const cls = entry.tone ? ` ${entry.tone}` : "";
+        return `<div class="log-entry${cls}"><strong>${entry.time.toFixed(1)}s</strong> ${entry.message}</div>`;
+      }).join("");
+    }
+
+    function floatText(text, side, color) {
+      const node = document.createElement("div");
+      node.className = "floating-text";
+      node.textContent = text;
+      node.style.color = color;
+      node.style.left = side === "player" ? "24%" : "70%";
+      node.style.top = side === "player" ? "43%" : "39%";
+      els.stage.appendChild(node);
+      window.setTimeout(() => node.remove(), 950);
+    }
+
+    function flashModel(model, cls) {
+      model.classList.remove(cls);
+      void model.offsetWidth;
+      model.classList.add(cls);
+      window.setTimeout(() => model.classList.remove(cls), 520);
+    }
+
+    function startEnemyAction() {
+      if (state.over || state.enemy.action) return;
+      const template = pickWeighted(enemySkills);
+      const cast = rand(template.cast[0], template.cast[1]);
+      state.enemy.action = {
+        ...template,
+        start: state.time,
+        hitAt: state.time + cast,
+        cast
+      };
+      log(`敌人起手【${template.name}】：约 ${cast.toFixed(2)}s 后命中，伤害范围 ${template.damage[0]}-${template.damage[1]}。${template.cancelable ? "可被强攻压制。" : "这是脱手技，无法被压回去。"}`, "warn");
+    }
+
+    function beginPlayerSkill(key) {
+      if (state.over || state.paused) return;
+      const skill = skills[key];
+      if (!skill || state.player.action) return;
+      if (state.player.stamina < skill.cost) {
+        log(`架势不足，无法使用【${skill.name}】。`, "warn");
+        return;
+      }
+
+      state.player.stamina -= skill.cost;
+      state.player.action = {
+        key,
+        ...skill,
+        start: state.time,
+        finishAt: state.time + skill.cast
+      };
+      log(`玩家开始【${skill.name}】，将在 ${skill.cast.toFixed(2)}s 后完成。`);
+    }
+
+    function completePlayerAction() {
+      const action = state.player.action;
+      if (!action) return;
+
+      state.player.action = null;
+
+      if (action.type === "guard") {
+        state.player.guardUntil = state.time + action.duration;
+        log(`【架盾】完成，防御窗口持续 ${action.duration.toFixed(2)}s。`, "good");
+        return;
+      }
+
+      let damage = randInt(action.damage[0], action.damage[1]);
+      const enemyGuarding = state.enemy.guardUntil > state.time;
+      if (enemyGuarding) damage = Math.ceil(damage * 0.38);
+
+      state.enemy.hp = clamp(state.enemy.hp - damage, 0, state.enemy.maxHp);
+      floatText(`-${damage}`, "enemy", enemyGuarding ? "#9ed0f0" : "#f4d06a");
+      flashModel(els.enemyModel, "hit");
+
+      if (action.type === "break") {
+        resolveBreak(action, damage, enemyGuarding);
+      } else {
+        log(`【${action.name}】命中，造成 ${damage} 点伤害${enemyGuarding ? "，敌人防御中伤害降低" : ""}。`, "good");
+      }
+
+      checkEnd();
+    }
+
+    function resolveBreak(action, damage, enemyGuarding) {
+      const enemyAction = state.enemy.action;
+      if (!enemyAction) {
+        log(`【强攻压制】命中空档，造成 ${damage} 点伤害。`, "good");
+        return;
+      }
+
+      const timeBeforeHit = enemyAction.hitAt - state.time;
+      if (enemyAction.cancelable && timeBeforeHit > 0) {
+        const urgencyBonus = clamp((1.4 - timeBeforeHit) * 0.12, -0.08, 0.12);
+        const staminaBonus = state.player.stamina > 36 ? 0.06 : -0.04;
+        const chance = clamp(0.58 + urgencyBonus + staminaBonus, 0.42, 0.78);
+        const roll = Math.random();
+        flashModel(els.playerModel, "pressure");
+
+        if (roll < chance) {
+          state.enemy.action = null;
+          state.enemy.guardUntil = state.time + 1.15;
+          state.enemy.nextThinkAt = state.time + 1.35;
+          state.enemy.stamina = clamp(state.enemy.stamina - 18, 0, state.enemy.maxStamina);
+          log(`【强攻压制】成功：敌人取消【${enemyAction.name}】并转入防御。造成 ${damage} 点伤害。成功率 ${(chance * 100).toFixed(0)}%。`, "good");
+        } else {
+          log(`【强攻压制】失败：造成 ${damage} 点伤害，但敌人咬住了【${enemyAction.name}】。成功率 ${(chance * 100).toFixed(0)}%。`, "warn");
+        }
+      } else if (!enemyAction.cancelable) {
+        log(`【强攻压制】造成 ${damage} 点伤害，但【${enemyAction.name}】已经脱手，无法取消。`, "warn");
+      } else {
+        log(`【强攻压制】命中太晚，敌方命中已进入结算。`, "warn");
+      }
+    }
+
+    function resolveEnemyHit() {
+      const action = state.enemy.action;
+      if (!action) return;
+
+      state.enemy.action = null;
+      state.enemy.nextThinkAt = state.time + rand(0.85, 1.35);
+
+      let damage = randInt(action.damage[0], action.damage[1]);
+      const fullGuard = state.player.guardUntil >= state.time;
+      const raisingGuard = state.player.action && state.player.action.type === "guard";
+
+      if (fullGuard) {
+        damage = Math.max(1, Math.ceil(damage * 0.22));
+        state.player.stamina = clamp(state.player.stamina - 12, 0, state.player.maxStamina);
+        log(`敌方【${action.name}】命中，但玩家防御已完成，只受到 ${damage} 点伤害。`, "good");
+      } else if (raisingGuard) {
+        damage = Math.ceil(damage * 0.65);
+        state.player.action = null;
+        log(`敌方【${action.name}】在架盾完成前命中，临时防住一部分，受到 ${damage} 点伤害并中断架盾。`, "bad");
+      } else {
+        if (state.player.action && action.interrupt) {
+          log(`敌方【${action.name}】先命中，打断玩家【${state.player.action.name}】，造成 ${damage} 点伤害。`, "bad");
+          state.player.action = null;
+        } else if (state.player.action) {
+          log(`敌方【${action.name}】先命中，造成 ${damage} 点伤害；该技能不打断玩家动作。`, "bad");
+        } else {
+          log(`敌方【${action.name}】命中玩家，造成 ${damage} 点伤害。`, "bad");
+        }
+      }
+
+      state.player.hp = clamp(state.player.hp - damage, 0, state.player.maxHp);
+      floatText(`-${damage}`, "player", fullGuard ? "#9ed0f0" : "#ff7770");
+      flashModel(els.playerModel, "hit");
+      checkEnd();
+    }
+
+    function update(dt) {
+      if (state.paused || state.over) return;
+      state.time += dt;
+
+      state.player.stamina = clamp(state.player.stamina + dt * 13, 0, state.player.maxStamina);
+      state.enemy.stamina = clamp(state.enemy.stamina + dt * 10, 0, state.enemy.maxStamina);
+
+      if (!state.enemy.action && state.time >= state.enemy.nextThinkAt) {
+        startEnemyAction();
+      }
+
+      if (state.player.action && state.time >= state.player.action.finishAt) {
+        completePlayerAction();
+      }
+
+      if (state.enemy.action && state.time >= state.enemy.action.hitAt) {
+        resolveEnemyHit();
+      }
+    }
+
+    function checkEnd() {
+      if (state.over) return;
+      if (state.player.hp <= 0 || state.enemy.hp <= 0) {
+        state.over = true;
+        const win = state.enemy.hp <= 0;
+        els.resultTitle.textContent = win ? "验证成功：玩家胜利" : "玩家倒下了";
+        els.resultText.textContent = win
+          ? "你已经跑通了先后手、打断、防御窗口和强攻压制的核心结算。"
+          : "敌人的命中窗口压过了你的选择。重开后可以尝试更早架盾或用强攻抢在命中前压制。";
+        els.resultScreen.style.display = "grid";
+      }
+    }
+
+    function render() {
+      els.playerHpText.textContent = `${Math.ceil(state.player.hp)} / ${state.player.maxHp}`;
+      els.enemyHpText.textContent = `${Math.ceil(state.enemy.hp)} / ${state.enemy.maxHp}`;
+      els.playerStaminaText.textContent = `${Math.floor(state.player.stamina)} / ${state.player.maxStamina}`;
+      els.enemyStaminaText.textContent = `${Math.floor(state.enemy.stamina)} / ${state.enemy.maxStamina}`;
+      els.playerHpFill.style.width = `${(state.player.hp / state.player.maxHp) * 100}%`;
+      els.enemyHpFill.style.width = `${(state.enemy.hp / state.enemy.maxHp) * 100}%`;
+      els.playerStaminaFill.style.width = `${(state.player.stamina / state.player.maxStamina) * 100}%`;
+      els.enemyStaminaFill.style.width = `${(state.enemy.stamina / state.enemy.maxStamina) * 100}%`;
+
+      const playerAction = state.player.action;
+      const enemyAction = state.enemy.action;
+      const guardActive = state.player.guardUntil > state.time;
+      const enemyGuardActive = state.enemy.guardUntil > state.time;
+
+      els.playerStatus.textContent = guardActive ? "防御中" : playerAction ? `释放 ${playerAction.name}` : "待机";
+      els.enemyStatus.textContent = enemyGuardActive ? "防御中" : enemyAction ? `释放 ${enemyAction.name}` : "观察中";
+
+      els.playerModel.classList.toggle("casting", !!playerAction && playerAction.type !== "guard");
+      els.playerModel.classList.toggle("guarding", guardActive || (playerAction && playerAction.type === "guard"));
+      els.enemyModel.classList.toggle("casting", !!enemyAction);
+      els.enemyModel.classList.toggle("guarding", enemyGuardActive);
+
+      if (enemyAction) {
+        const eta = enemyAction.hitAt - state.time;
+        els.enemySkillName.textContent = `敌人准备【${enemyAction.name}】`;
+        els.enemySkillMeta.innerHTML = [
+          `伤害范围 <strong>${enemyAction.damage[0]}-${enemyAction.damage[1]}</strong>`,
+          enemyAction.interrupt ? "可打断玩家" : "不打断玩家",
+          enemyAction.cancelable ? "可被强攻压制" : "脱手技不可取消"
+        ].map(item => `<span>${item}</span>`).join("");
+        els.hitCountdown.textContent = fmt(eta);
+      } else {
+        const wait = state.enemy.nextThinkAt - state.time;
+        els.enemySkillName.textContent = enemyGuardActive ? "敌人被迫防御，正在收势" : "敌人正在寻找攻击窗口";
+        els.enemySkillMeta.innerHTML = `<span>${enemyGuardActive ? "强攻压制后的防御状态" : "下一次起手约"} ${fmt(wait)}</span>`;
+        els.hitCountdown.textContent = "--";
+      }
+
+      els.playerActionRead.textContent = playerAction ? playerAction.name : (guardActive ? "防御保持" : "无");
+      els.playerEtaRead.textContent = playerAction ? fmt(playerAction.finishAt - state.time) : (guardActive ? `剩余 ${fmt(state.player.guardUntil - state.time)}` : "--");
+      els.enemyActionRead.textContent = enemyAction ? enemyAction.name : (enemyGuardActive ? "防御中" : "观察中");
+      els.enemyEtaRead.textContent = enemyAction ? fmt(enemyAction.hitAt - state.time) : "--";
+      els.decisionRead.textContent = getDecisionHint();
+
+      renderTimeline();
+      renderButtons();
+    }
+
+    function getDecisionHint() {
+      const enemyAction = state.enemy.action;
+      const playerAction = state.player.action;
+      if (!enemyAction) return "敌人尚未起手，可先用攻击建立节奏";
+      const enemyEta = enemyAction.hitAt - state.time;
+      if (playerAction) {
+        const playerEta = playerAction.finishAt - state.time;
+        if (playerEta < enemyEta) return "你的动作会先完成";
+        return enemyAction.interrupt ? "敌人会先命中，当前动作有被打断风险" : "敌人会先命中，但不一定打断";
+      }
+      if (enemyEta < skills.guard.cast) return "敌方命中太近，完整架盾已经来不及";
+      if (enemyEta < skills.break.cast) return "只能尝试快速防御或承伤";
+      if (enemyAction.cancelable) return "可防御，也可强攻抢先压制";
+      return "脱手技无法压制，优先防御或快速攻击";
+    }
+
+    function renderTimeline() {
+      const horizon = 4;
+      const playerAction = state.player.action;
+      const enemyAction = state.enemy.action;
+      const playerEta = playerAction ? playerAction.finishAt - state.time : null;
+      const enemyEta = enemyAction ? enemyAction.hitAt - state.time : null;
+
+      if (playerEta != null) {
+        els.playerMarker.style.display = "block";
+        els.playerMarker.style.left = `${clamp(playerEta / horizon, 0, 1) * 100}%`;
+        els.playerMarker.querySelector("span").textContent = playerAction.name;
+      } else {
+        els.playerMarker.style.display = "none";
+      }
+
+      if (enemyEta != null) {
+        els.enemyMarker.style.display = "block";
+        els.enemyMarker.style.left = `${clamp(enemyEta / horizon, 0, 1) * 100}%`;
+      } else {
+        els.enemyMarker.style.display = "none";
+      }
+
+      const guardStart = state.player.action && state.player.action.type === "guard"
+        ? state.player.action.finishAt - state.time
+        : state.player.guardUntil > state.time ? 0 : null;
+      const guardEnd = state.player.action && state.player.action.type === "guard"
+        ? state.player.action.finishAt + state.player.action.duration - state.time
+        : state.player.guardUntil > state.time ? state.player.guardUntil - state.time : null;
+
+      if (guardStart != null && guardEnd != null && guardEnd > 0) {
+        const startPct = clamp(guardStart / horizon, 0, 1) * 100;
+        const endPct = clamp(guardEnd / horizon, 0, 1) * 100;
+        els.guardWindow.style.display = "block";
+        els.guardWindow.style.left = `${startPct}%`;
+        els.guardWindow.style.width = `${Math.max(2, endPct - startPct)}%`;
+      } else {
+        els.guardWindow.style.display = "none";
+      }
+    }
+
+    function renderButtons() {
+      document.querySelectorAll(".skill").forEach(button => {
+        const skill = skills[button.dataset.skill];
+        button.disabled = state.over || state.paused || !!state.player.action || state.player.stamina < skill.cost;
+      });
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt * state.timeScale);
+      render();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function resetGame() {
+      if (rafId) cancelAnimationFrame(rafId);
+      const previousSpeed = state ? state.timeScale : 1;
+      state = newState();
+      state.timeScale = previousSpeed;
+      els.pauseBtn.textContent = "暂停";
+      els.resultScreen.style.display = "none";
+      log("战斗开始。观察敌方命中倒计时，再决定攻击、防御或强攻。");
+      render();
+      renderSpeedButtons();
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(loop);
+    }
+
+    document.querySelectorAll(".skill").forEach(button => {
+      button.addEventListener("click", () => beginPlayerSkill(button.dataset.skill));
+    });
+
+    els.pauseBtn.addEventListener("click", () => {
+      state.paused = !state.paused;
+      els.pauseBtn.textContent = state.paused ? "继续" : "暂停";
+      lastTime = performance.now();
+      render();
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(button => {
+      button.addEventListener("click", () => {
+        state.timeScale = Number(button.dataset.speed);
+        renderSpeedButtons();
+        log(`时间倍速调整为 ${button.dataset.speed}x。`, "warn");
+      });
+    });
+
+    function renderSpeedButtons() {
+      document.querySelectorAll(".speed-btn").forEach(button => {
+        button.classList.toggle("active", Number(button.dataset.speed) === state.timeScale);
+      });
+    }
+
+    els.resetBtn.addEventListener("click", resetGame);
+    els.resultResetBtn.addEventListener("click", resetGame);
+
+    resetGame();
+  </script>
+</body>
+</html>
